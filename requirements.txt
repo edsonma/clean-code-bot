@@ -1,0 +1,5 @@
+groq
+click
+python-dotenv
+rich
+pytest
