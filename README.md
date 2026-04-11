@@ -9,24 +9,30 @@ the [Groq Cloud](https://console.groq.com/) API.
 ```
 clean-code-bot/
 ├── app/
-│   ├── cli.py              # Click CLI commands
-│   ├── services/
-│   │   └── code_optimizer.py
+│   ├── __init__.py
+│   ├── cli.py                        # Click CLI commands
+│   ├── clients/
+│   │   ├── __init__.py
+│   │   └── groq_client.py            # Groq API wrapper
 │   ├── prompts/
-│   │   └── solid_cot.py    # COT prompt template
-│   └── clients/
-│       └── groq_client.py  # Groq API wrapper
+│   │   ├── __init__.py
+│   │   └── solid_cot.py              # COT prompt template
+│   └── services/
+│       ├── __init__.py
+│       ├── code_optimizer.py          # Orchestration
+│       ├── input_sanitizer.py         # Prompt injection defense
+│       ├── output_writer.py           # Timestamped file output
+│       └── response_parser.py         # LLM response parsing
 ├── config/
-│   └── settings.py         # Centralised configuration
-├── examples/               # Per-file output folders
-│   └── order_processing/   #   One folder per processed file
-│       ├── order_processing.py        # original (before)
-│       ├── order_processing-solid.py  # optimised (after)
-│       └── ANALYSIS.md               # SOLID violations & suggestions
-├── tests/
-├── main.py                 # Entry point
-├── requirements.txt
-└── .env.example
+│   ├── __init__.py
+│   └── settings.py                    # Centralised configuration
+├── examples/                          # Per-file output folders
+│   ├── billable_processor/            #   Ruby sample run
+│   └── order_processing/              #   Python sample run
+├── tests/                             # pytest suite
+├── .env.example
+├── main.py                            # Entry point
+└── requirements.txt
 ```
 
 ## Prerequisites
@@ -69,10 +75,12 @@ source venv/bin/activate   # macOS / Linux
 python main.py [OPTIONS] COMMAND [ARGS]
 ```
 
-| Option      | Description                          |
-| ----------- | ------------------------------------ |
-| `--version` | Print the app version and exit.      |
-| `--help`    | Show the top-level help and exit.    |
+
+| Option      | Description                       |
+| ----------- | --------------------------------- |
+| `--version` | Print the app version and exit.   |
+| `--help`    | Show the top-level help and exit. |
+
 
 ### The `optimize` command
 
@@ -86,12 +94,14 @@ Java, Go, etc.).
 
 #### Options
 
-| Flag / Option              | Short | Type   | Default                                           | Description |
-| -------------------------- | ----- | ------ | ------------------------------------------------- | ----------- |
-| `--output DIR`             | `-o`  | dir    | `examples/<stem>/`                                | Custom destination folder for results. Parent directories are created automatically. |
-| `--model TEXT`             | `-m`  | string | `llama-3.3-70b-versatile` (or `GROQ_MODEL` env)   | Groq model identifier to use for this run. |
-| `--verbose`                | `-v`  | flag   | off                                                | Print the full step-by-step Chain of Thought analysis to the console in addition to writing files. |
-| `--help`                   |       |        |                                                    | Show the `optimize` command help and exit. |
+
+| Flag / Option  | Short | Type   | Default                                         | Description                                                                                        |
+| -------------- | ----- | ------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `--output DIR` | `-o`  | dir    | `examples/<stem>/`                              | Custom destination folder for results. Parent directories are created automatically.               |
+| `--model TEXT` | `-m`  | string | `llama-3.3-70b-versatile` (or `GROQ_MODEL` env) | Groq model identifier to use for this run.                                                         |
+| `--verbose`    | `-v`  | flag   | off                                             | Print the full step-by-step Chain of Thought analysis to the console in addition to writing files. |
+| `--help`       |       |        |                                                 | Show the `optimize` command help and exit.                                                         |
+
 
 #### Usage examples
 
@@ -131,10 +141,12 @@ examples/<stem>/
 └── ANALYSIS_20260410_234500.md            # SOLID report   (run 2)
 ```
 
-| Input              | Output folder              | Example output files                                                    |
-| ------------------ | -------------------------- | ----------------------------------------------------------------------- |
+
+| Input                 | Output folder                | Example output files                                                       |
+| --------------------- | ---------------------------- | -------------------------------------------------------------------------- |
 | `order_processing.py` | `examples/order_processing/` | `order_processing-solid_20260410_231822.py`, `ANALYSIS_20260410_231822.md` |
-| `src/app.js`       | `examples/app/`            | `app-solid_20260410_232015.js`, `ANALYSIS_20260410_232015.md`           |
+| `src/app.js`          | `examples/app/`              | `app-solid_20260410_232015.js`, `ANALYSIS_20260410_232015.md`              |
+
 
 When `--output` is provided, it replaces the default `examples/<stem>/` folder.
 Missing parent directories are created automatically.
@@ -147,24 +159,24 @@ The analysis report documents every SOLID principle with:
 - **Why it violates** — a clear explanation of the issue.
 - **Suggestion** — a concrete refactoring to fix it.
 - **Docstring change** — the new or updated docstring showing what the
-  refactored part now does and which SOLID principle drove the design.
+refactored part now does and which SOLID principle drove the design.
 
 ## How It Works
 
 1. The CLI reads the input source file.
 2. A **Chain of Thought** prompt template walks the LLM through each SOLID
-   principle one at a time (SRP, OCP, LSP, ISP, DIP).
+  principle one at a time (SRP, OCP, LSP, ISP, DIP).
 3. For each principle, the LLM documents every violation it finds with:
-   the offending code snippet, an explanation, a refactoring suggestion, and
+  the offending code snippet, an explanation, a refactoring suggestion, and
    the docstring change that describes the fix.
 4. The prompt is sent to **Groq Cloud** (default model:
-   `llama-3.3-70b-versatile`).
+  `llama-3.3-70b-versatile`).
 5. Three artefacts are written into the output folder:
-   - The original source file (copied for reference).
-   - The refactored `-solid` file with full docstrings.
-   - An `ANALYSIS.md` report with all violations and suggestions.
+  - The original source file (copied for reference).
+  - The refactored `-solid` file with full docstrings.
+  - An `ANALYSIS.md` report with all violations and suggestions.
 6. With `--verbose`, the full step-by-step analysis is also printed to the
-   console inside a highlighted panel.
+  console inside a highlighted panel.
 
 ## Examples
 
@@ -172,17 +184,17 @@ The `examples/order_processing/` folder contains a ready-made sample run:
 
 ```
 examples/order_processing/
-├── order_processing.py          # before — monolithic class
-├── order_processing-solid.py    # after — SOLID-compliant refactoring
-└── ANALYSIS.md                  # full SOLID analysis report
+├── order_processing.py                         # before — monolithic class
+├── order_processing-solid_20260410_232412.py   # after — SOLID-compliant refactoring
+└── ANALYSIS_20260410_232412.md                 # full SOLID analysis report
 ```
 
 - **Before:** `order_processing.py` — a single class that handles validation,
-  pricing, persistence, and notifications.
+pricing, persistence, and notifications.
 - **After:** `order_processing-solid.py` — the same logic refactored into
-  focused, composable classes with dependency injection.
+focused, composable classes with dependency injection.
 - **Report:** `ANALYSIS.md` — documents each violation, why it offends a
-  principle, a suggestion, and the docstring change.
+principle, a suggestion, and the docstring change.
 
 You can regenerate the entire folder at any time:
 
@@ -195,12 +207,14 @@ python main.py optimize examples/order_processing/order_processing.py
 These can be set in your `.env` file (see `.env.example`) or exported in your
 shell. CLI flags (`--model`) take precedence over environment variables.
 
-| Variable       | Required | Default                   | Description                                   |
-| -------------- | -------- | ------------------------- | --------------------------------------------- |
-| `GROQ_API_KEY` | Yes      | —                         | Your Groq Cloud API key (starts with `gsk_`). |
-| `GROQ_MODEL`   | No       | `llama-3.3-70b-versatile` | Default model when `--model` is not passed.    |
-| `MAX_TOKENS`   | No       | `4096`                    | Maximum number of tokens in the LLM response.  |
+
+| Variable       | Required | Default                   | Description                                        |
+| -------------- | -------- | ------------------------- | -------------------------------------------------- |
+| `GROQ_API_KEY` | Yes      | —                         | Your Groq Cloud API key (starts with `gsk_`).      |
+| `GROQ_MODEL`   | No       | `llama-3.3-70b-versatile` | Default model when `--model` is not passed.        |
+| `MAX_TOKENS`   | No       | `4096`                    | Maximum number of tokens in the LLM response.      |
 | `TEMPERATURE`  | No       | `0.2`                     | Sampling temperature (lower = more deterministic). |
+
 
 ## License
 
